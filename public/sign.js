@@ -47,11 +47,37 @@
     return Math.min(PEN_MAX, Math.max(PEN_MIN, v));
   }
   let PEN_WIDTH = clampPen(localStorage.getItem('penWidth') || '6');
+
+  // ───── 필압(펜을 누르는 세기)에 따라 굵기 바꾸기 ─────
+  // 브라우저는 pointer 이벤트의 pressure(0~1)로 누르는 세기를 알려준다.
+  // 다만 실제 값을 주는 건 S펜·애플펜슬처럼 필압을 지원하는 "진짜 펜"뿐이고,
+  // 손가락이나 고무촉 스타일러스는 늘 같은 값이 와서 굵기가 변하지 않는다.
+  // 그래서 pointerType 이 'pen' 일 때만 적용하고, 그 외에는 지금처럼 일정한 굵기로 그린다.
+  //
+  // 세기 0.5(보통 힘)일 때 슬라이더로 정한 굵기가 그대로 나오도록 맞췄다.
+  // 그래야 필압을 켜도 평소 굵기 감각이 크게 달라지지 않는다.
+  let PRESSURE_ON = localStorage.getItem('penPressure') !== '0'; // 기본 켜짐
+  const P_MIN = 0.45; // 아주 살살 눌렀을 때 배율
+  const P_MAX = 1.55; // 꽉 눌렀을 때 배율
+  const P_SMOOTH = 0.35; // 값이 튀어 선이 울퉁불퉁해지지 않도록 이전 값과 섞는 비율
+
   function createWidthTracker() {
+    let smooth = null;
     return {
-      reset() {},
-      next() {
-        return PEN_WIDTH;
+      reset() {
+        smooth = null;
+      },
+      next(ev) {
+        const isPen = !!(ev && ev.pointerType === 'pen');
+        if (!PRESSURE_ON || !isPen) {
+          smooth = null;
+          return PEN_WIDTH;
+        }
+        // 획이 시작되는 순간 pressure 가 0으로 오는 기기가 있다. 그럴 땐 보통 힘으로 본다.
+        const p = ev.pressure > 0 ? Math.min(1, ev.pressure) : 0.5;
+        const target = PEN_WIDTH * (P_MIN + (P_MAX - P_MIN) * p);
+        smooth = smooth == null ? target : smooth + (target - smooth) * P_SMOOTH;
+        return Math.max(0.5, Math.min(PEN_MAX * P_MAX, smooth));
       },
     };
   }
@@ -172,6 +198,16 @@
       penWidthValue.textContent = PEN_WIDTH.toFixed(1);
     }
     showPenWidth();
+    // 필압 켜고 끄기. 선택은 이 태블릿에 저장된다.
+    const pressureToggle = document.getElementById('pressureToggle');
+    if (pressureToggle) {
+      pressureToggle.checked = PRESSURE_ON;
+      pressureToggle.addEventListener('change', () => {
+        PRESSURE_ON = pressureToggle.checked;
+        try { localStorage.setItem('penPressure', PRESSURE_ON ? '1' : '0'); } catch {}
+      });
+    }
+
     penWidthRange.addEventListener('input', () => {
       PEN_WIDTH = clampPen(penWidthRange.value);
       penWidthValue.textContent = PEN_WIDTH.toFixed(1);
@@ -441,7 +477,7 @@
       const { x, y } = normPoint(e.clientX, e.clientY);
       const rect = canvas.getBoundingClientRect();
       widthTracker.reset();
-      const width = widthTracker.next(x * rect.width, y * rect.height, e.timeStamp);
+      const width = widthTracker.next(e);
       localDrawer.reset(x * rect.width, y * rect.height, width);
       queuePoint('start', x, y, width / rect.width);
     });
@@ -450,7 +486,7 @@
       if (!drawing || e.pointerId !== activePointerId) return;
       const { x, y } = normPoint(e.clientX, e.clientY);
       const rect = canvas.getBoundingClientRect();
-      const width = widthTracker.next(x * rect.width, y * rect.height, e.timeStamp);
+      const width = widthTracker.next(e);
       localDrawer.addPoint(x * rect.width, y * rect.height, width);
       queuePoint('point', x, y, width / rect.width);
     });
