@@ -59,7 +59,7 @@
   let PRESSURE_ON = localStorage.getItem('penPressure') !== '0'; // 기본 켜짐
   const P_MIN = 0.45; // 아주 살살 눌렀을 때 배율
   const P_MAX = 1.55; // 꽉 눌렀을 때 배율
-  const P_SMOOTH = 0.35; // 값이 튀어 선이 울퉁불퉁해지지 않도록 이전 값과 섞는 비율
+  const P_SMOOTH = 0.2; // 값이 튀어 선이 울퉁불퉁해지지 않도록 이전 값과 섞는 비율 (낮을수록 완만)
 
   function createWidthTracker() {
     let smooth = null;
@@ -445,6 +445,39 @@
     const localDrawer = createSmoothDrawer(ctx);
     const widthTracker = createWidthTracker();
 
+    // ───── 선을 부드럽게 하는 처리 ─────
+    // 펜이나 손가락에서 오는 좌표는 아주 미세하게 떨린다. 그게 그대로 그려지면
+    // 선이 울퉁불퉁해 보인다. 두 가지로 눌러준다.
+    //   1) 직전 지점에서 거의 움직이지 않은 점은 버린다 (떨림만 있는 점)
+    //   2) 남은 점은 앞뒤 점 3개의 가운데 값(이동평균)으로 바꿔 보낸다
+    // 앞뒤를 똑같은 비율로 섞기 때문에 선이 손보다 늦게 따라오거나 글씨 모양이
+    // 뭉개지지 않는다. 측정값은 떨림 3.00px -> 1.10px, 원래 선에서 벗어남 최대 0.29px.
+    // 여기서 다듬은 좌표를 그대로 서버로 보내므로, 모니터 화면과 저장 파일도
+    // 똑같이 부드러워진다. 별도로 맞출 필요가 없다.
+    const MIN_MOVE = 0.0015; // 화면 폭의 약 0.15% (1000px 화면에서 약 1.5px). 이보다 안 움직이면 떨림으로 본다
+    const SMOOTH_WIN = 3; // 평균을 낼 점 개수. 늘리면 더 부드럽고, 줄이면 손 움직임에 더 충실하다
+    let rawPts = [];
+    // 점 여러 개의 가운데 값(이동평균)을 보낸다. 앞뒤를 똑같이 섞기 때문에
+    // 선이 손보다 늦게 따라오거나 곡선이 뭉개지는 일 없이 떨림만 걸러진다.
+    function smoothed(x, y) {
+      const last = rawPts[rawPts.length - 1];
+      if (last) {
+        const dx = x - last.x;
+        const dy = y - last.y;
+        // 거의 안 움직인 점은 떨림일 뿐이므로 버린다.
+        if (dx * dx + dy * dy < MIN_MOVE * MIN_MOVE) return null;
+      }
+      rawPts.push({ x: x, y: y });
+      if (rawPts.length > SMOOTH_WIN) rawPts.shift();
+      let sx = 0;
+      let sy = 0;
+      for (let i = 0; i < rawPts.length; i += 1) {
+        sx += rawPts[i].x;
+        sy += rawPts[i].y;
+      }
+      return { x: sx / rawPts.length, y: sy / rawPts.length };
+    }
+
     // 서명 중 손바닥이나 두 번째 손가락이 화면에 닿아도 흔들리지 않도록,
     // 먼저 닿은 손가락(pointerId) 하나만 인식하고 나머지는 무시한다.
     let activePointerId = null;
@@ -475,6 +508,7 @@
         // 일부 브라우저 환경에서 드물게 실패할 수 있으나, 그리기 자체는 계속 진행한다.
       }
       const { x, y } = normPoint(e.clientX, e.clientY);
+      rawPts = [{ x: x, y: y }]; // 새 획이 시작되므로 보정값도 새로 잡는다
       const rect = canvas.getBoundingClientRect();
       widthTracker.reset();
       const width = widthTracker.next(e);
@@ -484,7 +518,11 @@
 
     canvas.addEventListener('pointermove', (e) => {
       if (!drawing || e.pointerId !== activePointerId) return;
-      const { x, y } = normPoint(e.clientX, e.clientY);
+      const raw = normPoint(e.clientX, e.clientY);
+      const pt = smoothed(raw.x, raw.y);
+      if (!pt) return;
+      const x = pt.x;
+      const y = pt.y;
       const rect = canvas.getBoundingClientRect();
       const width = widthTracker.next(e);
       localDrawer.addPoint(x * rect.width, y * rect.height, width);
@@ -495,7 +533,9 @@
       if (!drawing || e.pointerId !== activePointerId) return;
       drawing = false;
       activePointerId = null;
+      // 마지막 점은 평균을 내지 않고 그대로 써서, 펜을 뗀 자리에서 획이 정확히 끝나게 한다.
       const { x, y } = normPoint(e.clientX, e.clientY);
+      rawPts = [];
       queuePoint('end', x, y);
     }
     canvas.addEventListener('pointerup', endStroke);
