@@ -586,6 +586,41 @@ function tabletStatusList() {
   return list;
 }
 
+// ───── 그리는 점을 모아서 한 번에 보내기 ─────
+// 태블릿 한 대가 1초에 약 27번 점을 보낸다. 30대면 초당 800개가 넘고,
+// 보는 화면(모니터·크로마키 편집)은 그 메시지를 전부 따로 해석해야 해서 화면이 끊긴다.
+// 그래서 서버가 아주 짧게 모았다가 태블릿 전부의 점을 하나의 메시지로 묶어 보낸다.
+// 점은 하나도 버리지 않고 순서도 그대로이며, 늘어나는 지연은 최대 이 간격만큼이다.
+const STROKE_FLUSH_MS = 33; // 1초에 약 30번
+const strokeBuffer = new Map(); // 태블릿 번호 -> 아직 안 보낸 점들
+let strokeTimer = null;
+
+function queueStroke(id, points) {
+  if (!Array.isArray(points) || points.length === 0) return;
+  let bucket = strokeBuffer.get(id);
+  if (!bucket) {
+    bucket = [];
+    strokeBuffer.set(id, bucket);
+  }
+  for (const p of points) bucket.push(p);
+  if (!strokeTimer) strokeTimer = setTimeout(flushStrokes, STROKE_FLUSH_MS);
+}
+
+// 지우기는 "지금까지 그린 걸 없던 일로" 하는 것이므로,
+// 아직 안 보낸 점이 지우기 뒤에 도착해 유령 획이 남지 않도록 버린다.
+function dropQueuedStrokes(id) {
+  strokeBuffer.delete(id);
+}
+
+function flushStrokes() {
+  strokeTimer = null;
+  if (strokeBuffer.size === 0) return;
+  const batch = [];
+  for (const [id, points] of strokeBuffer) batch.push({ id, points });
+  strokeBuffer.clear();
+  broadcastToMonitors({ type: 'strokes', batch });
+}
+
 function broadcastToMonitors(payload) {
   const data = JSON.stringify(payload);
   for (const ws of monitors) {
@@ -710,6 +745,7 @@ wss.on('connection', (ws) => {
           t.ws.send(JSON.stringify({ type: 'remote_clear' }));
         }
         // 모든 모니터의 해당 칸도 즉시 비운다.
+        dropQueuedStrokes(target);
         broadcastToMonitors({ type: 'clear', id: target });
       }
       return;
@@ -772,11 +808,12 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'stroke') {
       // { type: 'stroke', points: [{type:'start'|'point'|'end', x, y}, ...] }
-      broadcastToMonitors({ type: 'stroke', id, points: msg.points });
+      queueStroke(id, msg.points);
       return;
     }
 
     if (msg.type === 'clear') {
+      dropQueuedStrokes(id);
       broadcastToMonitors({ type: 'clear', id });
       return;
     }

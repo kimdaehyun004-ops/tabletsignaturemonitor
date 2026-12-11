@@ -534,6 +534,9 @@
         sessionStorage.removeItem('monitorPassword');
       } else if (msg.type === 'status') {
         applyStatus(msg.tablets);
+      } else if (msg.type === 'strokes') {
+        // 서버가 여러 태블릿의 점을 한 번에 묶어 보낸 것
+        (msg.batch || []).forEach((b) => applyStroke(b.id, b.points));
       } else if (msg.type === 'stroke') {
         applyStroke(msg.id, msg.points);
       } else if (msg.type === 'clear') {

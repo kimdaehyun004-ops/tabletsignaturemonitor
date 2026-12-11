@@ -685,6 +685,14 @@
   requestAnimationFrame(tick);
 
   // ---------- 버전 연결 (실시간 모니터 WS) ----------
+  function takeStroke(vi, id, points) {
+    if (!Array.isArray(points) || points.length === 0) return;
+    const s = ensureSource(vi, id);
+    s.online = true;
+    for (const p of points) s.queue.push(p);
+    if (autoAdd && !isPlaced(s)) addToStage(s);
+  }
+
   function handleMsg(vi, msg) {
     if (msg.type === 'auth_ok') {
       if (conns[vi]) { conns[vi].status = '연결됨'; conns[vi].authFailed = false; renderVersionStatus(); }
@@ -698,11 +706,11 @@
         if (autoAdd && t.online && !isPlaced(s)) addToStage(s);
       });
       renderSourceList();
+    } else if (msg.type === 'strokes') {
+      // 서버가 여러 태블릿의 점을 한 번에 묶어 보낸 것
+      (msg.batch || []).forEach((b) => takeStroke(vi, b.id, b.points));
     } else if (msg.type === 'stroke') {
-      const s = ensureSource(vi, msg.id);
-      s.online = true;
-      s.queue.push(...msg.points);
-      if (autoAdd && !isPlaced(s)) addToStage(s);
+      takeStroke(vi, msg.id, msg.points);
     } else if (msg.type === 'clear') {
       const s = ensureSource(vi, msg.id);
       s.queue.length = 0;
