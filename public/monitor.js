@@ -41,6 +41,13 @@
   const loginError = document.getElementById('loginError');
   const grid = document.getElementById('grid');
   const connStatus = document.getElementById('connStatus');
+  // 서버까지 한 번 다녀오는 데 걸리는 시간. 화면에 같이 보여주면
+  // 서명이 늦게 뜰 때 네트워크 탓인지 프로그램 탓인지 바로 구분된다.
+  let pingSentAt = 0;
+  let rttMs = null;
+  function showConn() {
+    connStatus.textContent = rttMs == null ? '연결됨' : `연결됨 · 지연 ${rttMs}ms`;
+  }
   const legendEl = document.getElementById('statusLegend');
   const qrStripEl = document.getElementById('qrStrip');
   const legendDots = new Map(); // id -> dot element
@@ -403,8 +410,11 @@
     for (const c of cells.values()) {
       const backlog = c.queue.length;
       if (backlog === 0) continue;
-      // 지연(버퍼링) 최소화: 매 프레임 거의 다 그리되, 한꺼번에 몰려도 멈추지 않게 상한을 둔다.
-      const drainCount = Math.min(backlog, 24);
+      // 인터넷을 거치면 점이 고르게 오지 않고 한 번에 몰려서 도착한다.
+      // 그걸 한 프레임에 다 그리면 선이 멈췄다 툭 뛰는 것처럼 보이므로,
+      // 밀린 양의 1/3씩 나눠 그려 여러 프레임에 걸쳐 고르게 이어지게 한다.
+      // (같은 공유기 안에서는 밀리는 양이 거의 없어 사실상 그대로 그려진다)
+      const drainCount = Math.min(backlog, Math.ceil(backlog / 3), 24);
       for (let i = 0; i < drainCount; i++) {
         const p = c.queue.shift();
         const px = p.x * c.canvas.width;
@@ -514,6 +524,7 @@
       lastMonMsg = Date.now();
       const msg = JSON.parse(ev.data);
       if (msg.type === 'pong') {
+        if (pingSentAt) { rttMs = Date.now() - pingSentAt; pingSentAt = 0; showConn(); }
         return;
       }
       if (msg.type === 'auth_ok') {
@@ -528,7 +539,7 @@
         // 로그인 화면이 display:none이었을 때는 크기를 잴 수 없으므로,
         // 그리드가 실제로 화면에 보이게 된 뒤 다시 한번 배치를 계산한다.
         requestAnimationFrame(layoutGrid);
-        connStatus.textContent = '연결됨';
+        showConn();
       } else if (msg.type === 'auth_error') {
         loginError.textContent = msg.message;
         sessionStorage.removeItem('monitorPassword');
@@ -547,6 +558,7 @@
     });
 
     ws.addEventListener('close', () => {
+      rttMs = null;
       connStatus.textContent = '연결 끊김 - 재연결 중...';
       setTimeout(() => connect(password), 2000);
     });
@@ -558,6 +570,7 @@
   // 한동안 소식이 없으면 소켓을 닫아 재연결시켜 모니터 피드가 끊기지 않게 한다.
   setInterval(() => {
     if (ws && ws.readyState === WebSocket.OPEN) {
+      pingSentAt = Date.now();
       try { ws.send(JSON.stringify({ type: 'ping' })); } catch {}
       if (Date.now() - lastMonMsg > 30000) { try { ws.close(); } catch {} }
     }

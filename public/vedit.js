@@ -666,7 +666,11 @@
       if (backlog === 0) return;
       // 지연(버퍼링)을 최소화하기 위해 매 프레임 밀린 점을 거의 다 그린다.
       // 단, 네트워크 지연으로 한꺼번에 몰려 들어와도 한 프레임이 멈추지 않도록 상한을 둔다.
-      const drain = Math.min(backlog, 24);
+      // 인터넷을 거치면 점이 고르게 오지 않고 한 번에 몰려서 도착한다.
+      // 그걸 한 프레임에 다 그리면 선이 멈췄다 툭 뛰는 것처럼 보이므로,
+      // 밀린 양의 1/3씩 나눠 그려 여러 프레임에 걸쳐 고르게 이어지게 한다.
+      // (같은 공유기 안에서는 밀리는 양이 거의 없어 사실상 그대로 그려진다)
+      const drain = Math.min(backlog, Math.ceil(backlog / 3), 24);
       for (let i = 0; i < drain; i++) {
         const p = s.queue.shift();
         if (p.type === 'start' || p.type === 'point') s.history.push(p);
@@ -729,7 +733,7 @@
   function connectAll() {
     conns.forEach((c) => { c.closedByUs = true; if (c.timer) clearTimeout(c.timer); try { c.ws && c.ws.close(); } catch {} });
     conns = versionUrls.map((url, index) => {
-      const c = { url, index, ws: null, timer: null, closedByUs: false, lastMsg: Date.now(), status: '접속중' };
+      const c = { url, index, ws: null, timer: null, closedByUs: false, lastMsg: Date.now(), status: '접속중', pingAt: 0, rtt: null };
       const wsUrl = url.replace(/^http/, 'ws');
       function open() {
         if (c.closedByUs) return;
@@ -738,7 +742,16 @@
         c.ws = ws;
         c.status = '접속중'; renderVersionStatus();
         ws.addEventListener('open', () => { c.lastMsg = Date.now(); ws.send(JSON.stringify({ type: 'hello', role: 'monitor', password: pw })); });
-        ws.addEventListener('message', (ev) => { c.lastMsg = Date.now(); try { handleMsg(index, JSON.parse(ev.data)); } catch {} });
+        ws.addEventListener('message', (ev) => {
+          c.lastMsg = Date.now();
+          let m;
+          try { m = JSON.parse(ev.data); } catch { return; }
+          if (m.type === 'pong') {
+            if (c.pingAt) { c.rtt = Date.now() - c.pingAt; c.pingAt = 0; renderVersionStatus(); }
+            return;
+          }
+          handleMsg(index, m);
+        });
         ws.addEventListener('close', () => { c.status = c.authFailed ? '비번오류' : '끊김'; renderVersionStatus(); if (!c.closedByUs) c.timer = setTimeout(open, 3000); });
         ws.addEventListener('error', () => { try { ws.close(); } catch {} });
       }
@@ -758,7 +771,8 @@
       const chip = document.createElement('span');
       const st = c.status || '접속중';
       chip.className = 'ver-chip ' + (st === '연결됨' ? 'ok' : st === '비번오류' ? 'err' : 'warn');
-      chip.textContent = `${versionNames[i] || 'V' + (i + 1)}: ${st}`;
+      const lag = st === '연결됨' && c.rtt != null ? ` · ${c.rtt}ms` : '';
+      chip.textContent = `${versionNames[i] || 'V' + (i + 1)}: ${st}${lag}`;
       chip.title = c.url;
       versionStatusEl.appendChild(chip);
     });
@@ -770,6 +784,7 @@
     const now = Date.now();
     conns.forEach((c) => {
       if (c.ws && c.ws.readyState === WebSocket.OPEN) {
+        c.pingAt = Date.now();
         try { c.ws.send(JSON.stringify({ type: 'ping' })); } catch {}
         if (now - c.lastMsg > 30000) { try { c.ws.close(); } catch {} }
       }
