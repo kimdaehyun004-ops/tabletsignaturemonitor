@@ -7,90 +7,90 @@
 <title>태블릿 연결 상태</title>
 <link rel="stylesheet" href="style.css" />
 <style>
-  /* 휴대폰 한 손으로 보는 화면이라 글자와 간격을 크게 잡았다. */
+  /* 휴대폰을 가로로 눕혀서 한 화면에 많은 태블릿을 보는 것을 기준으로 짰다.
+     세로로 들어도 칸 수만 줄어들 뿐 그대로 동작한다. */
   body { background: #0f172a; color: #e8edf5; }
-  .st-page { max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; }
+  .st-page { max-width: 1200px; margin: 0 auto; padding: 10px 12px 28px; }
 
-  .st-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .st-top h1 { font-size: 19px; margin: 0; }
+  /* ── 맨 윗줄: 제목·요약·버튼을 한 줄에 몰아 넣어 화면을 아낀다 ── */
+  .st-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .st-bar h1 { font-size: 16px; margin: 0; white-space: nowrap; }
   .st-inst {
-    font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
-    background: #1e293b; border: 1px solid #334155; color: #93c5fd;
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: #1e293b; border: 1px solid #334155; color: #93c5fd; white-space: nowrap;
   }
-
-  /* 맨 위 요약 3칸: 접속 대수 / 내 폰 지연 / 보는 화면 수 */
-  .st-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
-  .st-sum div {
-    background: #1a2434; border: 1px solid #2c3a4e; border-radius: 12px;
-    padding: 10px 8px; text-align: center;
+  .st-inst:empty { display: none; }
+  .st-chip {
+    display: inline-flex; align-items: baseline; gap: 5px; white-space: nowrap;
+    background: #1a2434; border: 1px solid #2c3a4e; border-radius: 8px; padding: 4px 9px;
   }
-  .st-sum .k { display: block; font-size: 11px; color: #93a3b8; margin-bottom: 3px; }
-  .st-sum .v { display: block; font-size: 20px; font-weight: 800; line-height: 1.15; }
-
-  .st-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .st-chip i { font-style: normal; font-size: 11px; color: #93a3b8; }
+  .st-chip b { font-size: 15px; font-weight: 800; }
+  .st-sp { flex: 1 1 auto; }
   .st-bar button {
-    flex: 1 1 auto; min-height: 46px; padding: 0 14px;
-    border: 1px solid #3a4b63; border-radius: 10px;
-    background: #22304a; color: #e8edf5; font-size: 15px; font-weight: 700; cursor: pointer;
+    min-height: 36px; padding: 0 14px; white-space: nowrap;
+    border: 1px solid #3a4b63; border-radius: 9px;
+    background: #22304a; color: #e8edf5; font-size: 14px; font-weight: 700; cursor: pointer;
   }
   .st-bar button:active { background: #2f4164; }
   .st-bar button:disabled { opacity: .55; }
-  .st-bar .st-auto {
-    display: flex; align-items: center; gap: 6px; font-size: 14px; color: #a9b6c8;
-    padding: 0 4px; white-space: nowrap;
+  .st-tog {
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    font-size: 13px; color: #a9b6c8;
   }
-  .st-bar .st-auto input { width: 20px; height: 20px; }
-  .st-when { margin-top: 8px; font-size: 12px; color: #8595ab; }
+  .st-tog input { width: 18px; height: 18px; }
 
-  /* 태블릿 칸: 휴대폰 세로에서 2줄, 넓어지면 자동으로 늘어난다. */
-  .st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; margin-top: 14px; }
+  .st-when { margin-top: 6px; font-size: 11px; color: #8595ab; }
+  .st-err { font-size: 12px; color: #fca5a5; }
+  .st-err:empty { display: none; }
+
+  /* ── 태블릿 칸: 작게. 가로로 눕히면 30대가 한 화면에 들어간다 ── */
+  .st-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 6px; margin-top: 9px;
+  }
   .st-card {
-    background: #16202f; border: 1px solid #2a3647; border-radius: 12px; padding: 11px 11px 9px;
+    background: #16202f; border: 1px solid #2a3647; border-radius: 9px;
+    padding: 6px 8px 7px; min-width: 0;
+    /* 모든 칸의 높이를 같게 — 경고가 뜬 칸만 커져서 줄이 어긋나지 않도록 */
+    box-sizing: border-box; min-height: 55px;
   }
   .st-card.on { background: #152a20; border-color: #2f6b45; }
-  .st-card.off { opacity: .72; }
-  .st-head { display: flex; align-items: center; gap: 7px; }
-  .st-dot { width: 11px; height: 11px; border-radius: 50%; background: #4b5563; flex: none; }
-  .st-card.on .st-dot { background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
-  .st-no { font-size: 17px; font-weight: 800; }
-  .st-state { margin-left: auto; font-size: 12px; color: #94a3b8; }
-  .st-card.on .st-state { color: #6ee7b7; }
+  .st-card.off { opacity: .66; }
 
-  .st-ping { display: flex; align-items: baseline; gap: 5px; margin-top: 7px; }
-  .st-ping b { font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -.5px; }
-  .st-ping span { font-size: 12px; color: #94a3b8; }
+  .st-h { display: flex; align-items: center; gap: 5px; }
+  /* 응답이 한참 없을 때만 번호 옆에 뜬다. 칸 높이는 그대로 유지된다. */
+  .st-warn { margin-left: auto; font-size: 10px; font-weight: 700; color: #fbbf24; }
+  .st-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; flex: none; }
+  .st-card.on .st-dot { background: #34d399; }
+  .st-no { font-size: 13px; font-weight: 800; color: #cbd5e1; }
+
+  .st-ping { display: flex; align-items: baseline; gap: 3px; margin-top: 2px; }
+  .st-ping b { font-size: 20px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; }
+  .st-ping span { font-size: 10px; color: #8595ab; }
   .st-ping.good b { color: #34d399; }
   .st-ping.ok b { color: #a3e635; }
   .st-ping.slow b { color: #fbbf24; }
   .st-ping.bad b { color: #f87171; }
-  .st-ping.none b { color: #64748b; font-size: 20px; }
+  .st-ping.none b { color: #64748b; font-size: 13px; font-weight: 700; }
 
-  .st-meta { margin-top: 6px; font-size: 11px; color: #7f8ea4; line-height: 1.5; }
-  .st-src {
-    display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 999px;
-    border: 1px solid #39465a; color: #94a3b8; margin-left: 4px;
-  }
 
-  .st-note {
-    margin-top: 16px; background: #141d2b; border: 1px solid #27334499; border-radius: 12px;
-    padding: 12px 14px; font-size: 12.5px; color: #9fadc0; line-height: 1.75;
+  details.st-fold { margin-top: 14px; border-top: 1px solid #1f2937; padding-top: 10px; }
+  details.st-fold > summary {
+    cursor: pointer; font-size: 13px; font-weight: 700; color: #cbd5e1; list-style: revert;
   }
+  .st-note { font-size: 12.5px; color: #9fadc0; line-height: 1.8; margin-top: 8px; }
   .st-note b { color: #cbd5e1; }
-  .st-note h3 { margin: 0 0 6px; font-size: 13px; color: #e2e8f0; }
 
-  .st-log { margin-top: 16px; }
-  .st-log h3 { font-size: 14px; margin: 0 0 8px; }
-  .st-log ul { list-style: none; margin: 0; padding: 0; }
+  .st-log ul { list-style: none; margin: 8px 0 0; padding: 0; }
   .st-log li {
-    display: flex; gap: 8px; font-size: 12.5px; padding: 7px 2px;
+    display: flex; gap: 8px; font-size: 12px; padding: 5px 2px;
     border-bottom: 1px solid #1f2937; color: #a9b6c8;
   }
   .st-log li .t { color: #71809a; flex: none; }
   .st-log li .e { margin-left: auto; flex: none; }
   .st-log li .e.in { color: #6ee7b7; }
   .st-log li .e.out { color: #fca5a5; }
-
-  .st-err { margin-top: 12px; color: #fca5a5; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -103,21 +103,16 @@
   </div>
 
   <div id="statusPage" class="st-page" style="display:none;">
-    <div class="st-top">
-      <h1>태블릿 연결 상태</h1>
-      <span id="instName" class="st-inst" style="display:none;"></span>
-    </div>
-
-    <div class="st-sum">
-      <div><span class="k">접속</span><span class="v" id="sumOnline">–</span></div>
-      <div><span class="k">내 폰 → 서버</span><span class="v" id="sumSelf">–</span></div>
-      <div><span class="k">보는 화면</span><span class="v" id="sumViewers">–</span></div>
-    </div>
-
     <div class="st-bar">
+      <h1>태블릿 상태</h1>
+      <span id="instName" class="st-inst"></span>
+      <span class="st-chip"><i>접속</i><b id="sumOnline">–</b></span>
+      <span class="st-chip"><i>내 폰</i><b id="sumSelf">–</b></span>
+      <span class="st-chip"><i>보는 화면</i><b id="sumViewers">–</b></span>
+      <span class="st-sp"></span>
       <button id="measureBtn">지금 측정</button>
-      <label class="st-auto"><input type="checkbox" id="onlyBad" /> 문제만</label>
-      <label class="st-auto"><input type="checkbox" id="autoChk" checked /> 자동 갱신</label>
+      <label class="st-tog"><input type="checkbox" id="onlyBad" /> 문제만</label>
+      <label class="st-tog"><input type="checkbox" id="autoChk" checked /> 자동</label>
     </div>
     <div class="st-when" id="whenText"></div>
     <div class="st-err" id="errText"></div>
@@ -125,19 +120,23 @@
     <div id="grid" class="st-grid"></div>
     <div id="allGood" class="st-when" style="display:none;">끊긴 칸도, 느린 칸도 없습니다.</div>
 
-    <div class="st-note">
-      <h3>숫자 읽는 법</h3>
-      <b>핑</b>은 태블릿에서 서버까지 갔다 오는 데 걸린 시간입니다. 이 값이 클수록 쓴 글씨가 송출 화면에 늦게 나타납니다.<br />
-      <b>0~80ms</b> 아주 좋음 (같은 공유기) · <b>~150ms</b> 보통 · <b>~300ms</b> 느림(글씨가 눈에 띄게 늦음) · <b>300ms 이상</b> 나쁨<br />
-      <b>문제만</b>을 체크하면 끊긴 칸과 300ms 이상 느린 칸만 보여줍니다. 태블릿이 많을 때 문제를 빨리 찾을 수 있습니다.<br />
-      핑은 <b>10초마다</b> 저절로 갱신됩니다. 바로 다시 재려면 <b>지금 측정</b>을 누르세요.<br />
-      <span class="st-src">앱</span> 태블릿이 직접 잰 값 · <span class="st-src">자동</span> 서버가 잰 값 — 둘 다 왕복 시간이고, 앱 쪽이 더 정확합니다.
-    </div>
+    <details class="st-fold">
+      <summary>숫자 읽는 법</summary>
+      <div class="st-note">
+        칸 안의 숫자는 <b>핑</b> — 태블릿에서 서버까지 갔다 오는 데 걸린 시간입니다. 클수록 쓴 글씨가 송출 화면에 늦게 나타납니다.<br />
+        <b>0~80ms</b> 아주 좋음 (같은 공유기) · <b>~150ms</b> 보통 · <b>~300ms</b> 느림(글씨가 눈에 띄게 늦음) · <b>300ms 이상</b> 나쁨<br />
+        맨 위 <b>내 폰</b>은 이 휴대폰에서 서버까지의 왕복 시간입니다. 태블릿 핑과 견주면, <b>한 대만 문제인지 서버까지의 경로가 문제인지</b> 가려집니다.<br />
+        핑은 <b>10초마다</b> 저절로 갱신됩니다. 바로 다시 재려면 <b>지금 측정</b>을 누르세요.<br />
+        <b>문제만</b>을 체크하면 끊긴 칸과 300ms 이상 느린 칸만 보여줍니다.<br />
+        번호 옆에 <b style="color:#fbbf24;">주황색 시간</b>이 뜨면 그만큼 응답이 없다는 뜻입니다. 곧 끊길 수 있습니다.<br />
+        휴대폰을 <b>가로로 눕히면</b> 한 화면에 더 많이 들어갑니다.
+      </div>
+    </details>
 
-    <div class="st-log">
-      <h3>최근 접속 기록</h3>
+    <details class="st-fold st-log">
+      <summary>최근 접속 기록</summary>
       <ul id="logList"></ul>
-    </div>
+    </details>
   </div>
 
   <script src="keypad.js"></script>

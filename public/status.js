@@ -68,18 +68,22 @@
       card.className = 'st-card ' + (t.online ? 'on' : 'off');
 
       const head = document.createElement('div');
-      head.className = 'st-head';
+      head.className = 'st-h';
       const dot = document.createElement('span');
       dot.className = 'st-dot';
       const no = document.createElement('span');
       no.className = 'st-no';
-      no.textContent = t.id + '번';
-      const state = document.createElement('span');
-      state.className = 'st-state';
-      state.textContent = t.online ? '연결됨' : '미접속';
+      no.textContent = String(t.id);
       head.appendChild(dot);
       head.appendChild(no);
-      head.appendChild(state);
+      // 응답이 한참 없으면(곧 끊길 상태) 번호 옆에 경과 시간을 주황색으로 붙인다.
+      // 아랫줄에 붙이면 그 칸만 키가 커져서 줄이 들쭉날쭉해지므로 윗줄 오른쪽에 둔다.
+      if (t.online && t.lastSeenMs != null && t.lastSeenMs > 15000) {
+        const warn = document.createElement('span');
+        warn.className = 'st-warn';
+        warn.textContent = fmtAgo(t.lastSeenMs);
+        head.appendChild(warn);
+      }
       card.appendChild(head);
 
       const ping = document.createElement('div');
@@ -87,11 +91,9 @@
       const b = document.createElement('b');
       const unit = document.createElement('span');
       if (!t.online) {
-        b.textContent = '—';
-        unit.textContent = '';
+        b.textContent = '미접속';
       } else if (t.ping == null) {
-        b.textContent = '측정 중';
-        unit.textContent = '';
+        b.textContent = '…'; // 아직 한 번도 재지 못했다(막 붙은 직후). 10초 안에 숫자가 뜬다
       } else {
         b.textContent = String(t.ping);
         unit.textContent = 'ms';
@@ -100,24 +102,16 @@
       ping.appendChild(unit);
       card.appendChild(ping);
 
-      const meta = document.createElement('div');
-      meta.className = 'st-meta';
+      // 자세한 값은 길게 눌렀을 때(PC에선 마우스를 올렸을 때) 보이게 둔다.
+      const detail = ['태블릿 ' + t.id];
       if (t.online) {
-        const lines = [];
-        lines.push('연결 ' + fmtAgo(t.upMs) + '째');
-        if (t.lastSeenMs != null) lines.push('응답 ' + fmtAgo(t.lastSeenMs) + ' 전');
-        meta.textContent = lines.join(' · ');
-        if (t.pingSource) {
-          meta.appendChild(document.createTextNode(' '));
-          const src = document.createElement('span');
-          src.className = 'st-src';
-          src.textContent = t.pingSource === 'app' ? '앱' : '자동';
-          meta.appendChild(src);
-        }
+        detail.push('연결 ' + fmtAgo(t.upMs) + '째');
+        if (t.lastSeenMs != null) detail.push('응답 ' + fmtAgo(t.lastSeenMs) + ' 전');
+        if (t.ping != null) detail.push('핑 ' + t.ping + 'ms');
       } else {
-        meta.textContent = '화면이 꺼졌거나 와이파이가 끊겼습니다';
+        detail.push('미접속');
       }
-      card.appendChild(meta);
+      card.title = detail.join(' · ');
 
       grid.appendChild(card);
     });
@@ -127,7 +121,6 @@
     const inst = document.getElementById('instName');
     if (data.instanceName) {
       inst.textContent = data.instanceName;
-      inst.style.display = 'inline-block';
       document.title = '[' + data.instanceName + '] 태블릿 연결 상태';
     }
     document.getElementById('sumOnline').textContent = data.online + ' / ' + data.tabletCount;
