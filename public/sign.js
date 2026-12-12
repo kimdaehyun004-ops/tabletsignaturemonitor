@@ -338,7 +338,14 @@
         lastServerMsg = Date.now();
         const msg = JSON.parse(ev.data);
         if (msg.type === 'pong') {
-          return; // 앱 하트비트 응답 (살아있음 확인용)
+          // 앱 하트비트 응답 (살아있음 확인용).
+          // 보낸 시각과 빼서 이 태블릿↔서버의 왕복 시간(핑)을 재둡다.
+          // 재놓기만 하고, 값은 다음 ping 에 실어 서버에 알린다(관리자 상태 화면용).
+          if (pingSentAt) {
+            lastRtt = Date.now() - pingSentAt;
+            pingSentAt = 0;
+          }
+          return;
         }
         if (msg.type === 'auth_ok') {
           setStatus(true, '연결됨');
@@ -399,6 +406,11 @@
     window.addEventListener('pageshow', ensureConnected);
     window.addEventListener('online', ensureConnected);
 
+    // ping을 보낸 시각과 마지막으로 재어둔 왕복 시간(ms).
+    // 관리자가 휴대폰에서 태블릿별 핑을 볼 수 있도록 서버에 전달한다.
+    let pingSentAt = 0;
+    let lastRtt = null;
+
     // 앱 레벨 하트비트: 10초마다 서버에 ping을 보내 살아있음을 알린다.
     // 그리고 서버로부터 한동안(30초) 아무 응답이 없으면 연결이 죽은 것(반쪽 연결)으로
     // 보고 강제로 다시 연결한다. 이렇게 하면 태블릿만 "연결됨"으로 남고 서버는 끊긴
@@ -406,7 +418,8 @@
     setInterval(() => {
       if (kicked) return;
       if (ws && ws.readyState === WebSocket.OPEN) {
-        try { ws.send(JSON.stringify({ type: 'ping' })); } catch {}
+        pingSentAt = Date.now();
+        try { ws.send(JSON.stringify({ type: 'ping', rtt: lastRtt })); } catch {}
         if (Date.now() - lastServerMsg > 30000) {
           try { ws.close(); } catch {}
         }

@@ -24,8 +24,25 @@
       <a href="vedit.html" target="_blank" rel="noopener" class="admin-link">실시간 크로마키 편집 ↗</a>
       <a href="board.html" target="_blank" rel="noopener" class="admin-link">저장 서명 편집 ↗</a>
       <a href="links.html" target="_blank" rel="noopener" class="admin-link">연결 QR코드 ↗</a>
+      <a href="status.html" target="_blank" rel="noopener" class="admin-link">휴대폰 상태 확인 ↗</a>
       <button id="refreshBtn">새로고침</button>
     </div>
+
+    <div class="bg-section">
+      <h2>휴대폰으로 상태 보기</h2>
+      <p class="bg-hint">아래 QR을 휴대폰 카메라로 찍으면 <b>태블릿별 연결 상태와 핑(응답 속도)</b>을 보는 화면이 열립니다. PC 앞에 없어도 현장을 돌아다니며 어느 태블릿이 끊겼는지 바로 확인할 수 있습니다.</p>
+      <div class="phone-qr-row">
+        <div id="statusQr" class="phone-qr"></div>
+        <div class="phone-qr-side">
+          <a id="statusLink" href="status.html" target="_blank" rel="noopener" class="admin-link">이 PC에서 바로 열기 ↗</a>
+          <div id="statusUrl" class="phone-qr-url"></div>
+          <div id="qrWarn" class="phone-qr-warn"></div>
+          <label class="mon-toggle" style="color:#9aa4b2;"><input type="checkbox" id="qrWithPw" /> 비밀번호까지 QR에 넣기 (찍자마자 열림)</label>
+          <p class="bg-hint" style="margin:0;">체크를 하지 않으면 휴대폰에서 관리자 비밀번호를 한 번 입력하면 됩니다. 체크하면 바로 열리지만, <b>이 QR을 찍는 사람은 누구나 관리자 비밀번호를 갖게 됩니다.</b> 화면을 남에게 보여줄 때는 꺼 두세요.</p>
+        </div>
+      </div>
+    </div>
+
     <div class="bg-section">
       <h2>태블릿 배경 이미지</h2>
       <p class="bg-hint">태블릿마다 다른 배경(브랜딩 프레임)을 올릴 수 있습니다. 각 칸에서 이미지를 올리면 그 태블릿에만 즉시 적용됩니다. (서명은 배경 위에 그려지고, 저장 파일에는 서명 획만 포함됩니다.)</p>
@@ -94,6 +111,7 @@
   </div>
 
   <script src="keypad.js"></script>
+  <script src="qrcode.lib.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

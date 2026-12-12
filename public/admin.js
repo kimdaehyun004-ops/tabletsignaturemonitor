@@ -493,6 +493,48 @@
     });
   }
 
+  // ---------- 휴대폰으로 상태 보기 (QR) ----------
+  // 현장을 돌아다니며 태블릿별 연결 상태·핑을 확인할 수 있게,
+  // 상태 화면(status.html) 주소를 QR로 띄운다.
+  const statusQrEl = document.getElementById('statusQr');
+  const statusUrlEl = document.getElementById('statusUrl');
+  const statusLinkEl = document.getElementById('statusLink');
+  const qrWithPw = document.getElementById('qrWithPw');
+  const qrWarnEl = document.getElementById('qrWarn');
+  let statusBase = location.origin;
+
+  function drawStatusQr() {
+    if (!statusQrEl) return;
+    const plainUrl = statusBase + '/status.html';
+    const withPw = !!(qrWithPw && qrWithPw.checked && pw);
+    const url = withPw ? plainUrl + '?pw=' + encodeURIComponent(pw) : plainUrl;
+    statusQrEl.innerHTML = '';
+    if (window.QRCode) {
+      const level = (QRCode.CorrectLevel && QRCode.CorrectLevel.M) || 0;
+      new QRCode(statusQrEl, { text: url, width: 190, height: 190, correctLevel: level });
+    }
+    // 주소를 그대로 띄우되, 비밀번호까지 넣은 경우에는 화면에 적지 않는다.
+    statusUrlEl.textContent = withPw ? plainUrl + '  (QR 안에 비밀번호 포함됨)' : plainUrl;
+    statusLinkEl.href = plainUrl;
+  }
+
+  fetch('/api/host-info')
+    .then((r) => r.json())
+    .then(({ base }) => {
+      statusBase = String(base || location.origin).replace(/\/+$/, '');
+      const hostname = new URL(statusBase).hostname;
+      // localhost 로 열면 QR 안에도 localhost 가 박혀서 휴대폰에서는 절대 열리지 않는다.
+      if (hostname === 'localhost' || /^127\./.test(hostname)) {
+        qrWarnEl.innerHTML =
+          '<b>주의: 지금 주소가 localhost 입니다.</b> 이 QR은 휴대폰에서 열리지 않습니다. ' +
+          '검은 창에 표시된 <b>이 PC 주소(http://192.168...)</b>로 다시 접속한 뒤 QR을 쓰세요.';
+      }
+      drawStatusQr();
+    })
+    .catch(() => drawStatusQr());
+
+  if (qrWithPw) qrWithPw.addEventListener('change', drawStatusQr);
+
   function load() {
     fetch(`/api/signatures?pw=${encodeURIComponent(pw)}`)
       .then((r) => {
@@ -507,6 +549,7 @@
         refreshBgSlots();
         refreshGuests();
         refreshConnLog();
+        drawStatusQr(); // 로그인 뒤라야 "비밀번호 포함" QR을 만들 수 있다
       })
       .catch(() => {
         loginError.textContent = '비밀번호가 올바르지 않습니다.';

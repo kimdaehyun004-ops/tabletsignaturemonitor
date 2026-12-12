@@ -198,12 +198,49 @@ app.get('/api/status', (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
   if (!checkAdminPw(req)) return res.status(401).json({ error: 'unauthorized' });
   const onlineIds = [...tablets.keys()].sort((a, b) => a - b);
+  res.set('Cache-Control', 'no-store');
   res.json({
     instanceName: INSTANCE_NAME,
     tabletCount: TABLET_COUNT,
     online: onlineIds.length,
     onlineIds,
+    // 휴대폰 상태 페이지(status.html)용 상세. 기존 화면은 위의 값만 써도 그대로 동작한다.
+    serverTime: Date.now(),
+    viewers: monitors.size,
+    tablets: tabletStatusList(),
   });
+});
+
+// 휴대폰↔서버 왕복 시간을 재는 용도. 아무 것도 담지 않는 짧은 응답이라 비밀번이 필요 없다.
+app.get('/api/ping', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cache-Control', 'no-store');
+  res.json({ t: Date.now() });
+});
+
+// "지금 측정" 버튼용. 모든 태블릿에 시각을 실은 ping 을 보내고
+// 답이 돌아올 시간을 잠깐 기다렸다가 새 측정값을 돌려준다.
+app.get('/api/ping-now', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  if (!checkAdminPw(req)) return res.status(401).json({ error: 'unauthorized' });
+  const sentAt = Date.now();
+  tablets.forEach((t) => {
+    try {
+      if (t.ws.readyState === t.ws.OPEN) t.ws.ping(String(sentAt));
+    } catch {}
+  });
+  setTimeout(() => {
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      instanceName: INSTANCE_NAME,
+      tabletCount: TABLET_COUNT,
+      online: tablets.size,
+      onlineIds: [...tablets.keys()].sort((a, b) => a - b),
+      serverTime: Date.now(),
+      viewers: monitors.size,
+      tablets: tabletStatusList(),
+    });
+  }, 1200);
 });
 
 // /links.html에서 태블릿/모니터 QR코드를 만들 때 사용.
@@ -577,11 +614,43 @@ function sanitizeAspect(value) {
   return Number.isFinite(n) && n > 0.2 && n < 5 ? n : null;
 }
 
+// 태블릿 한 대의 핑(왕복 시간). 두 가지 방법으로 재고 더 믿을 만한 쪽을 쓴다.
+//  - app : 태블릿이 직접 잴 값. 서명 점이 실제로 오가는 길을 재므로 가장 정확하다.
+//  - wire: 서버가 보낸 하트비트 ping 에 브라우저가 자동으로 답한 시간.
+// 중간 프로시가 제어프레임을 흘리면 wire 값이 안 들어오고, 태블릿이 예전
+// 화면을 띄우고 있으면 app 값이 안 들어온다. 그래서 둘 중 있는 값을 쓴다.
+const PING_STALE_MS = 45000; // 이보다 오래된 측정값은 못 믿으니 비운 것으로 본다
+function pingOf(t) {
+  const none = { ping: null, pingSource: null, pingAgeMs: null };
+  if (!t) return none;
+  const now = Date.now();
+  if (Number.isFinite(t.rttApp) && now - (t.rttAppAt || 0) < PING_STALE_MS) {
+    return { ping: t.rttApp, pingSource: 'app', pingAgeMs: now - t.rttAppAt };
+  }
+  const w = t.ws;
+  if (w && Number.isFinite(w.rttWire) && now - (w.rttWireAt || 0) < PING_STALE_MS) {
+    return { ping: w.rttWire, pingSource: 'wire', pingAgeMs: now - w.rttWireAt };
+  }
+  return none;
+}
+
 function tabletStatusList() {
   const list = [];
+  const now = Date.now();
   for (let id = 1; id <= TABLET_COUNT; id++) {
     const t = tablets.get(id);
-    list.push({ id, online: !!t, aspect: t ? t.aspect : null });
+    const p = pingOf(t);
+    list.push({
+      id,
+      online: !!t,
+      aspect: t ? t.aspect : null,
+      ping: p.ping,
+      pingSource: p.pingSource,
+      pingAgeMs: p.pingAgeMs,
+      // 언제부터 붙어 있었는지 / 마지막으로 소식을 받은 게 몇 초 전인지
+      upMs: t ? now - t.connectedAt : null,
+      lastSeenMs: t && t.ws ? now - (t.ws.lastSeen || t.connectedAt) : null,
+    });
   }
   return list;
 }
@@ -656,9 +725,20 @@ wss.on('connection', (ws) => {
   // 작은 서명 패킷이 지연 없이 즉시 전달되도록 Nagle 알고리즘을 끈다(지연 감소).
   try { ws._socket.setNoDelay(true); } catch {}
 
-  ws.on('pong', () => {
+  ws.on('pong', (data) => {
     ws.isAlive = true;
     ws.lastSeen = Date.now();
+    // 하트비트 ping 을 보낸 시각을 그대로 담아 보내므로, 돌아온 지금 시각과 빼면
+    // 서버↔그 기기 사이의 왕복 시간(핑)이 나온다. 브라우저가 자동으로 답하므로
+    // 태블릿 쪽 코드를 고치지 않아도 재질 수 있다.
+    const sentAt = Number(data && data.toString());
+    if (Number.isFinite(sentAt) && sentAt > 0) {
+      const rtt = Date.now() - sentAt;
+      if (rtt >= 0 && rtt < 60000) {
+        ws.rttWire = rtt;
+        ws.rttWireAt = Date.now();
+      }
+    }
   });
 
   ws.on('message', (raw) => {
@@ -673,6 +753,17 @@ wss.on('connection', (ws) => {
     // 앱 레벨 하트비트: 태블릿이 보내는 ping에 pong으로 답한다. (프록시가 WS 제어프레임
     // pong을 흘려도 실제 메시지로 살아있음을 확인할 수 있어 오판 끊김을 막는다.)
     if (msg.type === 'ping') {
+      // 태블릿이 직접 잴 핑(왕복 시간)을 함께 보내오면 기록해 둔다.
+      // 관리자가 휴대폰(status.html)에서 태블릿별 핑을 볼 때 쓴다.
+      // 중간 프로시가 제어프레임을 흘려도 이 값은 살아서 온다.
+      if (ws.role === 'tablet' && ws.tabletId != null) {
+        const t = tablets.get(ws.tabletId);
+        const r = Number(msg.rtt);
+        if (t && t.ws === ws && Number.isFinite(r) && r >= 0 && r < 60000) {
+          t.rttApp = Math.round(r);
+          t.rttAppAt = Date.now();
+        }
+      }
       try { ws.send(JSON.stringify({ type: 'pong' })); } catch {}
       return;
     }
@@ -885,7 +976,9 @@ const heartbeat = setInterval(() => {
       return;
     }
     try {
-      ws.ping();
+      // 보내는 시각을 실어 보낸다. 돌아오는 pong 에 같은 값이 따라오므로
+      // 그 차이로 기기별 핑을 재다.
+      ws.ping(String(now));
     } catch {
       // 이미 죽은 소켓이면 곧 close 이벤트로 정리된다.
     }

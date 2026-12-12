@@ -280,9 +280,50 @@
             <tr><td class="sym">저장 서명 편집</td><td>저장된 서명을 모아 다듬습니다</td></tr>
             <tr><td class="sym">관리자</td><td>서명 다운로드, 배경 이미지 업로드, 게스트 코드 발급</td></tr>
             <tr><td class="sym">통합 현황</td><td>서버를 여러 대 쓸 때 접속 현황을 모아 봅니다</td></tr>
+            <tr><td class="sym">📱 상태 확인</td><td>태블릿별 연결 상태와 핑을 휴대폰에서 봅니다 (아래 설명)</td></tr>
           </tbody>
         </table>
       </div>
+    </div>
+
+    <h3>휴대폰으로 연결 상태·핑 확인하기</h3>
+    <div class="card">
+      <p>PC 앞에 서 있지 않아도, 현장을 돌아다니면서 <strong>어느 태블릿이 끊겼는지, 어느 태블릿이 느린지</strong>를 볼 수 있습니다.</p>
+      <ol>
+        <li>PC에서 <strong>관리자</strong> 화면을 엽니다.</li>
+        <li>맨 위 <strong>「휴대폰으로 상태 보기」</strong> 칸의 QR을 <strong>휴대폰 카메라로 찍습니다.</strong></li>
+        <li>관리자 비밀번호를 한 번 입력하면 상태 화면이 열립니다.</li>
+      </ol>
+      <p class="note">QR 칸의 <strong>「비밀번호까지 QR에 넣기」</strong>를 체크하면 비밀번호 입력 없이 바로 열립니다. 다만 <strong>그 QR을 찍는 사람은 누구나 관리자 비밀번호를 갖게 됩니다.</strong> PC 화면을 남에게 보여줄 때는 꺼 두세요.</p>
+
+      <p><strong>화면에 보이는 것</strong></p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th style="width:26%">항목</th><th>뜻</th></tr></thead>
+          <tbody>
+            <tr><td class="sym">접속 18 / 30</td><td>지금 붙어 있는 태블릿 수 / 전체 수</td></tr>
+            <tr><td class="sym">내 폰 → 서버</td><td>휴대폰에서 서버까지의 왕복 시간. 태블릿 핑과 비교하면 <b>서버가 멀어서인지, 그 태블릿만 문제인지</b> 가려집니다</td></tr>
+            <tr><td class="sym">보는 화면</td><td>모니터·크로마키 등 지금 보고 있는 화면 수</td></tr>
+            <tr><td class="sym">칸마다의 숫자</td><td><b>핑</b> — 태블릿에서 서버까지 갔다 오는 데 걸린 시간. 클수록 송출 화면에 늦게 나타납니다</td></tr>
+            <tr><td class="sym">지금 측정</td><td>핑은 10초마다 저절로 갱신됩니다. 바로 다시 재려면 이 버튼을 누릅니다</td></tr>
+            <tr><td class="sym">문제만</td><td>끊긴 칸과 300ms 이상 느린 칸만 보여줍니다. 태블릿이 많을 때 쓸모가 있습니다</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>핑 숫자 읽는 법</strong></p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th style="width:24%">값</th><th>상태</th></tr></thead>
+          <tbody>
+            <tr><td class="sym">0~80ms</td><td>아주 좋음. 같은 공유기로 쓸 때의 정상 범위입니다</td></tr>
+            <tr><td class="sym">~150ms</td><td>보통. 눈으로는 거의 모릅니다</td></tr>
+            <tr><td class="sym">~300ms</td><td>느림. 쓴 글씨가 눈에 띄게 늦게 나타납니다</td></tr>
+            <tr><td class="sym">300ms 이상</td><td>나쁨. 해당 태블릿의 와이파이 신호를 먼저 확인하세요</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note"><b>한 대만 핑이 높다면</b> 그 태블릿의 위치·신호 문제입니다. <b>전부 높고 「내 폰 → 서버」도 높다면</b> 서버까지의 경로 문제입니다.</p>
     </div>
 
     <h3>크로마키로 송출하기</h3>

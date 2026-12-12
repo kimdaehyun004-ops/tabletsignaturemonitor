@@ -1017,3 +1017,13 @@ body.idle-cursor, body.idle-cursor * { cursor: none !important; }
 .output-hint.show { opacity: 1; }
 /* 버튼을 숨기는 순간 안내도 같이 사라져야 송출 화면에 잡히지 않는다 */
 body.clean-output .output-hint { opacity: 0 !important; }
+
+/* ───── 관리자 화면: 휴대폰으로 상태 보기 QR ───── */
+.phone-qr-row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+/* QR 둘레의 흰 여백(콰이어트 존)이 없으면 카메라가 테두리를 못 찾는다. */
+.phone-qr { background: #fff; padding: 14px; border-radius: 10px; line-height: 0; font-size: 0; flex: none; }
+.phone-qr img, .phone-qr canvas { display: block; image-rendering: pixelated; }
+.phone-qr-side { flex: 1 1 260px; min-width: 240px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.phone-qr-url { font-size: 12px; color: #8b95a3; word-break: break-all; }
+.phone-qr-warn { color: #fbbf24; font-size: 13px; line-height: 1.7; }
+.phone-qr-warn:empty { display: none; }
