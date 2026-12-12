@@ -46,33 +46,33 @@
 
   /* ── 태블릿 칸: 작게. 가로로 눕히면 30대가 한 화면에 들어간다 ── */
   .st-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-    gap: 6px; margin-top: 9px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 5px; margin-top: 9px;
   }
   .st-card {
     background: #16202f; border: 1px solid #2a3647; border-radius: 9px;
-    padding: 6px 8px 7px; min-width: 0;
+    padding: 4px 6px 5px; min-width: 0;
     /* 모든 칸의 높이를 같게 — 경고가 뜬 칸만 커져서 줄이 어긋나지 않도록 */
-    box-sizing: border-box; min-height: 55px;
+    box-sizing: border-box; min-height: 40px;
   }
   .st-card.on { background: #152a20; border-color: #2f6b45; }
   .st-card.off { opacity: .66; }
 
-  .st-h { display: flex; align-items: center; gap: 5px; }
+  .st-h { display: flex; align-items: center; gap: 4px; }
   /* 응답이 한참 없을 때만 번호 옆에 뜬다. 칸 높이는 그대로 유지된다. */
-  .st-warn { margin-left: auto; font-size: 10px; font-weight: 700; color: #fbbf24; }
-  .st-dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; flex: none; }
+  .st-warn { margin-left: auto; font-size: 9px; font-weight: 700; color: #fbbf24; }
+  .st-dot { width: 6px; height: 6px; border-radius: 50%; background: #4b5563; flex: none; }
   .st-card.on .st-dot { background: #34d399; }
-  .st-no { font-size: 13px; font-weight: 800; color: #cbd5e1; }
+  .st-no { font-size: 11px; font-weight: 800; color: #cbd5e1; }
 
-  .st-ping { display: flex; align-items: baseline; gap: 3px; margin-top: 2px; }
-  .st-ping b { font-size: 20px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; }
-  .st-ping span { font-size: 10px; color: #8595ab; }
+  .st-ping { display: flex; align-items: baseline; gap: 2px; margin-top: 1px; }
+  .st-ping b { font-size: 16px; font-weight: 800; line-height: 1.15; letter-spacing: -.5px; }
+  .st-ping span { font-size: 9px; color: #8595ab; }
   .st-ping.good b { color: #34d399; }
   .st-ping.ok b { color: #a3e635; }
   .st-ping.slow b { color: #fbbf24; }
   .st-ping.bad b { color: #f87171; }
-  .st-ping.none b { color: #64748b; font-size: 13px; font-weight: 700; }
+  .st-ping.none b { color: #64748b; font-size: 11px; font-weight: 700; }
 
 
   details.st-fold { margin-top: 14px; border-top: 1px solid #1f2937; padding-top: 10px; }
